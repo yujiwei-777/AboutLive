@@ -2,8 +2,19 @@ import os
 
 import requests
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from bridge import router
 
 app = FastAPI(title="AboutLive Campus")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1', 'testserver'])
+app.include_router(router)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request, exc):
+    return JSONResponse({'detail': '请检查输入格式'}, status_code=422)
 
 
 @app.get("/campus/weather")

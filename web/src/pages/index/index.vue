@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { Aperture, Plus, Bookmark, MessageCircle, X, Search, LogOut, Trash2, CloudSun, ImagePlus } from 'lucide-vue-next'
 import { request, demo, compress } from '../../api'
+import Campus from '../../Campus.vue'
 
 const user = ref(null), posts = ref([]), scope = ref('all'), search = ref('')
 const tabs = { all: '广场', saved: '我的收藏', mine: '我的发布' }
@@ -138,6 +139,8 @@ function upload() {
       </button>
       <button class="primary" @click="modal=user ? '发布动态' : '登录'"><Plus :size="18"/>发布</button>
     </header>
+    <Campus :key="user?.id || 0" :user="user" @login="modal='登录'" @refresh="load()"
+      @draft="text=>{content=text;modal='发布动态'}"/>
     <section class="tools">
       <nav><button v-for="(label,key) in tabs" :key="key" :class="{active:scope===key}" @click="changeTab(key)">{{ label }}</button></nav>
       <div class="search"><Search :size="18"/><input v-model="search" placeholder="搜索内容、话题或作者" @input="load()"/>

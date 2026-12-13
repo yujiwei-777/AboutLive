@@ -36,7 +36,8 @@ class Community {
                        (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id) AS replies
                 FROM posts p JOIN members m ON p.member_id=m.id
                 LEFT JOIN favorites f ON f.post_id=p.id AND f.member_id=?
-                WHERE p.id < ? AND (?='all' OR (?='mine' AND p.member_id=?)
+                WHERE NOT EXISTS (SELECT 1 FROM hidden_posts h WHERE h.post_id=p.id)
+                AND p.id < ? AND (?='all' OR (?='mine' AND p.member_id=?)
                        OR (?='saved' AND f.post_id IS NOT NULL))
                 AND LOCATE(LOWER(?),LOWER(CONCAT(p.content,' ',p.topic,' ',m.nickname))) > 0
                 ORDER BY p.id DESC LIMIT 12
@@ -92,14 +93,15 @@ class Community {
     List<Reply> comments(@PathVariable long id) {
         return db.sql("""
             SELECT m.nickname,c.content FROM comments c JOIN members m ON c.member_id=m.id
-            WHERE c.post_id=? ORDER BY c.id
+            WHERE c.post_id=? AND NOT EXISTS (SELECT 1 FROM hidden_posts h WHERE h.post_id=c.post_id) ORDER BY c.id
             """).param(id).query((rs, i) -> new Reply(rs.getString(1), rs.getString(2))).list();
     }
 
     @PostMapping("/{id}/comments")
     void comment(@PathVariable long id, @RequestBody Reply reply, HttpSession session) {
-        db.sql("INSERT INTO comments(member_id,post_id,content) VALUES (?,?,?)")
-            .params(requireUser(session), id, text(reply.content(), 200)).update();
+        if (db.sql("INSERT INTO comments(member_id,post_id,content) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM hidden_posts WHERE post_id=?)")
+            .params(requireUser(session), id, text(reply.content(), 200), id).update() == 0)
+            throw new ResponseStatusException(NOT_FOUND);
     }
 
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)

@@ -1,0 +1,5 @@
+-r requirements.txt
+nonebot2[fastapi]>=2.3,<3
+nonebot-adapter-qq>=1.5,<2
+selenium>=4.12,<5
+beautifulsoup4>=4.12,<5

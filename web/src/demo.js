@@ -10,12 +10,34 @@ export function demoRequest(path, method, data) {
   if (path === '/me') return visitor
   const posts = JSON.parse(localStorage.getItem(key) || JSON.stringify(samples))
   const url = new URL(path, 'https://example.org')
-  const [, , id, action] = url.pathname.split('/')
+  const [, group, id, action] = url.pathname.split('/')
+  if (group === 'messages') {
+    if (!id) return samples.map(p => ({id:p.id, name:p.author, unread:0}))
+    const thread = key + '.chat.' + id
+    const history = JSON.parse(localStorage.getItem(thread) || '[]')
+    if (method === 'GET') return history.filter(m=>m.id > Number(url.searchParams.get('after')))
+    if (method === 'POST') {
+      history.push({id:history.length+1,mine:true,content:data.content,sentAt:new Date().toISOString()})
+      localStorage.setItem(thread, JSON.stringify(history))
+    }
+    return
+  }
+  if (group === 'admin') {
+    if (id === 'access') return true
+    if (!id) return {members:4, posts, comments:posts.flatMap(p=>p.replies.map((c,i)=>({...c,id:`${p.id}-${i}`})))}
+    if (id === 'posts') posts.find(p=>p.id===Number(action)).hidden = url.searchParams.get('hide')==='true'
+    if (id === 'comments') {
+      const [post, index] = action.split('-').map(Number)
+      posts.find(p=>p.id===post).replies.splice(index,1)
+    }
+    localStorage.setItem(key, JSON.stringify(posts))
+    return
+  }
   if (!id && method === 'GET') {
     const params = url.searchParams
     const scope = params.get('scope')
     const q = params.get('q').trim().toLowerCase()
-    return posts.filter(p => (!params.has('before') || p.id < Number(params.get('before')))
+    return posts.filter(p => !p.hidden && (!params.has('before') || p.id < Number(params.get('before')))
       && (scope === 'all' || p[scope])
       && `${p.content} ${p.topic} ${p.author}`.toLowerCase().includes(q))
       .slice(0, 12).map(p => ({ ...p, count: p.replies.length }))

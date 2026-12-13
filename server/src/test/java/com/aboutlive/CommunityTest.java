@@ -15,6 +15,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class CommunityTest {
     @Autowired MockMvc mvc;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
+
+    @Test void privateMessages() throws Exception {
+        var sender = register("sender");
+        var reader = register("reader");
+        var other = register("other");
+        long to = Accounts.requireUser(reader), from = Accounts.requireUser(sender);
+        mvc.perform(post("/api/messages/" + to).session(sender).contentType("application/json")
+            .content("{\"content\":\"hello\"}")).andExpect(status().isOk());
+        mvc.perform(get("/api/messages").session(reader)).andExpect(jsonPath("$[0].unread").value(1));
+        mvc.perform(get("/api/messages/" + from).session(other)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/messages/" + from).session(reader)).andExpect(jsonPath("$[0].content").value("hello"));
+        mvc.perform(put("/api/messages/" + from + "/read/999").session(reader)).andExpect(status().isOk());
+        mvc.perform(get("/api/messages").session(reader)).andExpect(jsonPath("$[0].unread").value(0));
+    }
+
+    @Test void moderation() throws Exception {
+        var user = register("reviewer");
+        mvc.perform(get("/api/admin").session(user)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/admin/posts/3?hide=true").session(user)).andExpect(status().isForbidden());
+        db.sql("INSERT INTO community_admins VALUES (?)").param(Accounts.requireUser(user)).update();
+        mvc.perform(get("/api/admin").session(user)).andExpect(jsonPath("$.posts.length()").value(3));
+        mvc.perform(put("/api/admin/posts/3?hide=true").session(user)).andExpect(status().isOk());
+        mvc.perform(get("/api/posts")).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(put("/api/admin/posts/3?hide=false").session(user)).andExpect(status().isOk());
+        mvc.perform(get("/api/posts")).andExpect(jsonPath("$.length()").value(3));
+    }
 
     MockHttpSession register(String name) throws Exception {
         var session = new MockHttpSession();
