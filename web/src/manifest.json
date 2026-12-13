@@ -1,0 +1,7 @@
+{
+  "name": "AboutLive",
+  "appid": "",
+  "versionName": "1.0.0",
+  "vueVersion": "3",
+  "h5": {"router": {"mode": "hash", "base": "./"}}
+}

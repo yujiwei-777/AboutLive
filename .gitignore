@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+data/
+unpackage/
+.env*
+*.keystore
+*.log
+.idea/
+.vscode/
+.playwright-cli/
+__pycache__/
+.venv/
